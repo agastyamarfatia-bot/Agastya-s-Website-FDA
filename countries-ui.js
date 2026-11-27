@@ -22,7 +22,10 @@
   const EU = "AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE".split(" ");
   const liveRegions = new Set(F.DATA.items.map((i) => i.region));
   function feedRegion(iso) {
-    const r = { USA: "United States", GBR: "United Kingdom", CAN: "Canada" }[iso] || (EU.includes(iso) ? "European Union" : null);
+    const r = {
+      USA: "United States", GBR: "United Kingdom", CAN: "Canada",
+      AUS: "Asia-Pacific", NZL: "Asia-Pacific", SGP: "Asia-Pacific",
+    }[iso] || (EU.includes(iso) ? "European Union" : null);
     return r && liveRegions.has(r) ? r : null;
   }
 

@@ -17,7 +17,9 @@ import html
 import json
 import re
 import ssl
+import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -53,6 +55,7 @@ TRUSTED_SUFFIXES = (
     ".govt.nz",      # New Zealand government
     ".gov.sg",       # Singapore government
     ".go.jp",        # Japanese government
+    ".gouv.fr",      # French government
     "who.int",       # World Health Organization (UN)
     "fao.org",       # Food and Agriculture Organization (UN)
     "un.org",        # United Nations
@@ -115,9 +118,9 @@ LIVE_SOURCES = [
         "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml",
     },
     {
-        "id": "openfda-enforcement", "agency": "FDA", "name": "openFDA - Food Enforcement Reports",
+        "id": "openfda-enforcement", "agency": "FDA", "name": "openFDA - Ongoing Food Enforcement Reports",
         "region": "United States", "category": "Recall", "kind": "openfda",
-        "url": "https://api.fda.gov/food/enforcement.json?sort=report_date:desc&limit=40",
+        "url": "https://api.fda.gov/food/enforcement.json?search=status:Ongoing&sort=report_date:desc&limit=40",
     },
     {
         "id": "cdc-food-safety", "agency": "CDC", "name": "CDC - Food Safety",
@@ -148,11 +151,37 @@ LIVE_SOURCES = [
         "url": "https://recalls-rappels.canada.ca/en/feed/consumer-products-alerts-recalls",
         "fix_host": "https://recalls-rappels.canada.ca",
     },
+    {
+        "id": "ca-recalls-search", "agency": "CFIA / Health Canada", "name": "Canada - Recent Recalls & Safety Alerts",
+        "region": "Canada", "category": "Recall", "kind": "canada_search",
+        "url": "https://recalls-rappels.canada.ca/en/search/site?f%5B0%5D=category%3A144",
+    },
     # --- European Union ----------------------------------------------------
     {
         "id": "efsa-news", "agency": "EFSA", "name": "European Food Safety Authority - News",
         "region": "European Union", "category": "News", "kind": "rss",
         "url": "https://www.efsa.europa.eu/en/news/rss",
+    },
+    {
+        "id": "fr-rappelconso", "agency": "RappelConso (France)", "name": "France RappelConso - Active Food Recalls",
+        "region": "European Union", "category": "Recall", "kind": "rappelconso",
+        "url": "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/rappelconso-v2-gtin-trie/records?where=categorie_produit%3D%22alimentation%22&order_by=date_publication%20desc&limit=40",
+    },
+    # --- Asia-Pacific ------------------------------------------------------
+    {
+        "id": "au-fsanz-recalls", "agency": "FSANZ", "name": "Food Standards Australia New Zealand - Food Recalls",
+        "region": "Asia-Pacific", "category": "Recall", "kind": "fsanz",
+        "url": "https://www.foodstandards.gov.au/food-recalls/recalls",
+    },
+    {
+        "id": "sg-sfa-alerts", "agency": "SFA", "name": "Singapore Food Agency - Food Alerts & Recalls",
+        "region": "Asia-Pacific", "category": "Recall", "kind": "rss",
+        "url": "https://www.sfa.gov.sg/rss/annual-listing-food-alerts",
+    },
+    {
+        "id": "sg-sfa-news", "agency": "SFA", "name": "Singapore Food Agency - Newsroom (food safety)",
+        "region": "Asia-Pacific", "category": "News", "kind": "rss",
+        "url": "https://www.sfa.gov.sg/rss/newsroom", "filter": True,
     },
     # --- United Nations ----------------------------------------------------
     {
@@ -228,12 +257,12 @@ DIRECTORY = [
      "url": "https://food.ec.europa.eu/food-safety/rasff_en", "about": "Cross-border food and feed safety notifications between EU countries.",
      "links": [["RASFF Window (search alerts)", "https://webgate.ec.europa.eu/rasff-window/screen/search"]]},
     # Asia-Pacific
-    {"agency": "FSANZ", "name": "Food Standards Australia New Zealand", "region": "Asia-Pacific",
+    {"agency": "FSANZ", "name": "Food Standards Australia New Zealand", "region": "Asia-Pacific", "live": True,
      "url": "https://www.foodstandards.gov.au/", "about": "Food standards and food recalls for Australia and New Zealand.",
      "links": [["Food recalls", "https://www.foodstandards.gov.au/food-recalls"]]},
     {"agency": "MPI", "name": "New Zealand Food Safety (MPI)", "region": "Asia-Pacific",
      "url": "https://www.mpi.govt.nz/food-safety-home/", "about": "Food safety rules, recalls and advice in New Zealand.", "links": []},
-    {"agency": "SFA", "name": "Singapore Food Agency", "region": "Asia-Pacific",
+    {"agency": "SFA", "name": "Singapore Food Agency", "region": "Asia-Pacific", "live": True,
      "url": "https://www.sfa.gov.sg/", "about": "Food safety and security in Singapore, including recalls.", "links": []},
     # United Nations
     {"agency": "WHO", "name": "World Health Organization - Food safety", "region": "Global (UN)", "live": True,
@@ -282,7 +311,7 @@ def parse_date(value: str | None) -> str | None:
         except (TypeError, ValueError, IndexError):
             pass
     iso = value.replace("Z", "+00:00")
-    for fmt in (None, "%Y%m%d", "%Y-%m-%d", "%B %d, %Y", "%b %d, %Y"):
+    for fmt in (None, "%Y%m%d", "%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%d %B %Y"):
         try:
             dt = datetime.fromisoformat(iso) if fmt is None else datetime.strptime(value, fmt)
             if dt.tzinfo is None:
@@ -296,8 +325,17 @@ def parse_date(value: str | None) -> str | None:
 def fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     ctx = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=TIMEOUT, context=ctx) as resp:
-        return resp.read()
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=ctx) as resp:
+            return resp.read()
+    except urllib.error.URLError:
+        # Fall back to curl (which uses the OS certificate store on Windows)
+        res = subprocess.run(
+            ["curl.exe", "-sSL", "--fail", "-m", str(TIMEOUT), "-A", USER_AGENT, url],
+            capture_output=True,
+            check=True,
+        )
+        return res.stdout
 
 
 def local(tag: str) -> str:
@@ -358,13 +396,16 @@ def parse_openfda(src: dict, raw: bytes) -> list[dict]:
     data = json.loads(raw)
     items = []
     for r in data.get("results", []):
+        status = (r.get("status") or "").strip()
+        if status.lower() in ("completed", "terminated"):
+            continue
         firm = r.get("recalling_firm", "").strip()
         product = clean_text(r.get("product_description", ""), 120)
         cls = r.get("classification", "")
         title = f"{cls}: {firm} - {product}" if firm else product
         reason = r.get("reason_for_recall", "")
         dist = r.get("distribution_pattern", "")
-        summary = f"Reason: {reason} Distribution: {dist} Status: {r.get('status', '')}."
+        summary = f"Reason: {reason} Distribution: {dist} Status: {status}."
         num = r.get("recall_number", "")
         link = "https://api.fda.gov/food/enforcement.json?search=recall_number:%22" + urllib.parse.quote(num) + "%22"
         date = parse_date(r.get("report_date") or r.get("recall_initiation_date"))
@@ -411,7 +452,82 @@ def parse_who(src: dict, raw: bytes) -> list[dict]:
     return items
 
 
-PARSERS = {"rss": parse_rss, "openfda": parse_openfda, "fsa": parse_fsa, "who": parse_who}
+def parse_rappelconso(src: dict, raw: bytes) -> list[dict]:
+    """Parse active French RappelConso food recalls, excluding resolved ones."""
+    data = json.loads(raw)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    items = []
+    for r in data.get("results", []):
+        end_date = (r.get("date_de_fin_de_la_procedure_de_rappel") or "").strip()[:10]
+        if end_date and end_date < today:
+            continue
+        brand = (r.get("marque_produit") or "").strip()
+        label = (r.get("libelle") or "").strip()
+        title = f"{brand} — {label}" if brand and label else (label or brand)
+        motif = (r.get("motif_rappel") or "").strip()
+        risk = (r.get("risques_encourus") or "").strip()
+        summary = f"{motif} {risk}".strip()
+        link = (r.get("lien_vers_la_fiche_rappel") or "").strip()
+        date = parse_date(r.get("date_publication"))
+        items.append(make_item(src, title, link, summary, date))
+    return items
+
+
+def _parse_fsanz_page(src: dict, page_html: str) -> list[dict]:
+    items = []
+    for card in re.findall(r"<article\b[^>]*recall-card[^>]*>.*?</article>", page_html, re.S):
+        m_link = re.search(r'<h3 class="recall-card__title">\s*<a href="([^"]+)"[^>]*>(.*?)</a>', card, re.S)
+        if not m_link:
+            continue
+        path, title = m_link.group(1), m_link.group(2)
+        link = urllib.parse.urljoin("https://www.foodstandards.gov.au", path)
+        m_type = re.search(r'<span class="recall-card__type-label">(.*?)</span>', card, re.S)
+        m_biz = re.search(r'<p class="recall-card__business">(.*?)</p>', card, re.S)
+        m_date = re.search(r'<span class="recall-card__date">(.*?)</span>', card, re.S)
+        summary_parts = [clean_text(m_type.group(1), 60) if m_type else "", clean_text(m_biz.group(1), 120) if m_biz else ""]
+        summary = " · ".join(p for p in summary_parts if p)
+        date = parse_date(clean_text(m_date.group(1), 40)) if m_date else None
+        items.append(make_item(src, title, link, summary, date))
+    return items
+
+
+def parse_fsanz(src: dict, raw: bytes) -> list[dict]:
+    """Parse FSANZ food recall cards across page 0 and page 1 (~24 items)."""
+    items = _parse_fsanz_page(src, raw.decode("utf-8", "ignore"))
+    try:
+        raw_p1 = fetch(src["url"] + "?page=1")
+        items.extend(_parse_fsanz_page(src, raw_p1.decode("utf-8", "ignore")))
+    except Exception:
+        pass
+    return items
+
+
+def parse_canada_search(src: dict, raw: bytes) -> list[dict]:
+    """Parse Canada recalls search results (supplements the 3-item RSS feeds)."""
+    page = raw.decode("utf-8", "ignore")
+    items = []
+    pattern = re.compile(
+        r'<span class="homepage-recent">\s*<a href="([^"]+)"[^>]*>(.*?)</a>.*?<span class="ar-type">(.*?)</span>',
+        re.S,
+    )
+    for path, title, meta in pattern.findall(page):
+        link = urllib.parse.urljoin("https://recalls-rappels.canada.ca", path)
+        meta_clean = clean_text(meta, 120)
+        parts = [p.strip() for p in meta_clean.split("|")]
+        date = parse_date(parts[-1]) if len(parts) > 1 else None
+        items.append(make_item(src, title, link, parts[0] if parts else "", date))
+    return items
+
+
+PARSERS = {
+    "rss": parse_rss,
+    "openfda": parse_openfda,
+    "fsa": parse_fsa,
+    "who": parse_who,
+    "rappelconso": parse_rappelconso,
+    "fsanz": parse_fsanz,
+    "canada_search": parse_canada_search,
+}
 
 
 def run_source(src: dict) -> tuple[dict, list[dict], str | None]:
