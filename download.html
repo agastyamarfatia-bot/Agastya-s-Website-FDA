@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download — Food Safety Watch</title>
+  <meta name="theme-color" content="#264d40">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="build/icon.png">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%23264d40'/><path d='m10.5 16 4 4 7-8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav-wrap">
+    <nav class="island" aria-label="Sections">
+      <a class="brand" href="index.html">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z"/><path class="tick" d="m10.5 16 4 4 7-8"/></svg>
+        <span class="brand-name">Food Safety Watch</span>
+      </a>
+      <div class="tabs">
+        <a class="tab" href="index.html">Live feed</a>
+        <a class="tab" href="index.html#sources">Trusted sources</a>
+        <a class="tab" href="index.html#about">About</a>
+        <a class="tab" href="#" aria-current="page">Download app</a>
+      </div>
+      <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+        <span></span><span></span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="menu" id="menu" aria-hidden="true">
+    <ul>
+      <li><a href="index.html"><span>Live feed</span></a></li>
+      <li><a href="index.html#sources"><span>Trusted sources</span></a></li>
+      <li><a href="index.html#about"><span>About</span></a></li>
+      <li><a href="#" aria-current="page"><span>Download app</span></a></li>
+    </ul>
+    <p class="menu-note">Official government &amp; UN sources only</p>
+  </div>
+
+  <main id="main">
+    <div class="wrap page-hero reveal">
+      <span class="eyebrow">For phones and computers</span>
+      <h1>Get <em>Food Safety Watch</em></h1>
+      <p class="lede">Add the official food safety updates to your phone’s home screen. It opens like an app and needs no app-store account.</p>
+    </div>
+
+    <div class="wrap about-grid download-grid">
+      <div class="bezel reveal"><div class="core prose">
+        <h2>Install on this phone</h2>
+        <p>Tap the button, then choose <b>Add to Home Screen</b> or <b>Install app</b>. The app opens directly to the live feed.</p>
+        <button class="cta" id="install-app" type="button"><span>Install Food Safety Watch</span></button>
+        <p id="install-help" class="install-help" aria-live="polite">On iPhone: open this page in Safari, tap Share, then Add to Home Screen. On Android: open it in Chrome, tap ⋮, then Install app or Add to Home screen.</p>
+      </div></div>
+
+      <div class="bezel reveal"><div class="core prose">
+        <h2>Windows desktop app</h2>
+        <p>For a Windows computer, download the installer and run it. Food Safety Watch will appear in the Start menu and on the desktop.</p>
+        <a class="cta" href="https://github.com/agastyamarfatia-bot/Agastya-s-Website-FDA/releases/latest" target="_blank" rel="noopener noreferrer">
+          <span>Download Windows installer</span>
+        </a>
+      </div></div>
+
+      <div class="bezel reveal"><div class="core prose">
+        <h2>About the desktop app</h2>
+        <ul>
+          <li>Runs the full website in a native window — no browser needed.</li>
+          <li>Runs the Python auto-updater in the background so recalls, alerts, and outbreak data stay fresh (~every hour).</li>
+          <li>Checks GitHub for new app versions and notifies you when an update is ready.</li>
+          <li>Supports the 4D globe, webcam hologram, spatial audio, haptics, and motion sensors.</li>
+          <li>No sign-up, no tracking, no payments, no transactions of any kind.</li>
+        </ul>
+      </div></div>
+
+      <div class="bezel reveal"><div class="core prose">
+        <h2>Share with your teacher</h2>
+        <p>Send your teacher the website address. They can open it on their phone and use the install button above. Installation is available after the site is published on a secure HTTPS address.</p>
+      </div></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p>Independent site, not affiliated with any government or UN body. Data © the agencies listed. No money changes hands.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Mobile menu toggle
+    const menu = document.getElementById("menu"), burger = document.getElementById("burger");
+    burger.addEventListener("click", () => {
+      const open = !menu.classList.contains("open");
+      menu.classList.toggle("open", open);
+      menu.setAttribute("aria-hidden", String(!open));
+      burger.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") { menu.classList.remove("open"); menu.setAttribute("aria-hidden", "true"); burger.setAttribute("aria-expanded", "false"); } });
+  </script>
+  <script src="app-install.js" defer></script>
+</body>
+</html>

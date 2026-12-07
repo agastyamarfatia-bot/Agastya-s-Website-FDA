@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Food Safety Watch — Official recalls, alerts &amp; guidance</title>
   <meta name="description" content="Food safety and consumer protection updates gathered only from government and United Nations sources.">
+  <meta name="theme-color" content="#264d40">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="build/icon.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%23264d40'/><path d='m10.5 16 4 4 7-8' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,6 +40,7 @@
         <button class="tab" data-view="feed" aria-current="page">Live feed</button>
         <button class="tab" data-view="sources">Trusted sources</button>
         <button class="tab" data-view="about">About</button>
+        <a class="tab" href="download.html">Download app</a>
         <button class="tab tab-4d" data-enter-4d>4D globe</button>
       </div>
       <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
@@ -51,6 +55,7 @@
       <li><button data-view="feed"><span>Live feed</span></button></li>
       <li><button data-view="sources"><span>Trusted sources</span></button></li>
       <li><button data-view="about"><span>About</span></button></li>
+      <li><a href="download.html"><span>Download app</span></a></li>
       <li><button data-enter-4d><span>4D globe</span></button></li>
     </ul>
     <p class="menu-note">Official government &amp; UN sources only</p>
@@ -254,6 +259,7 @@
   <script src="explore.js"></script>
   <script src="countries-ui.js"></script>
   <script src="cursor.js"></script>
+  <script src="app-install.js" defer></script>
   <script type="module" src="fourd/launch.js"></script>
 </body>
 </html>

@@ -1,0 +1,25 @@
+{
+  "id": "./index.html",
+  "name": "Food Safety Watch",
+  "short_name": "Food Safety",
+  "description": "Official food safety recalls, alerts and guidance.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fdfbf7",
+  "theme_color": "#264d40",
+  "icons": [
+    {
+      "src": "build/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "build/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
