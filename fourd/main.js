@@ -559,7 +559,7 @@ export async function mount({ onExit, audioCtx }) {
   // everything computed from the event store (trends, W-axis layers, beacons)
   function refreshDerived() { trends = buildTrends(store, nowReal()); applyLayers(); rebuildBeacons(true); }
   function streamData() {
-    loadCrises(countryMeta, { signal }).then((snap) => {
+    loadCrises(countryMeta, { signal }, true).then((snap) => {
       Object.assign(store, snap);
       refreshDerived();
       ui.status.textContent = `Saved food-safety snapshot ${new Date(store.generated).toLocaleDateString()} · checking for live updates…`;
@@ -569,6 +569,10 @@ export async function mount({ onExit, audioCtx }) {
       });
     }).catch((err) => { if (!signal.aborted) ui.status.textContent = "Couldn't load food-safety data: " + (err.message || err); });
   }
+
+  // Public hook: lets the client-side auto-updater tell the 4D globe to reload
+  // crises.json and rebuild beacons / trends without reloading the page.
+  window.__FSW4D = { refresh: () => streamData() };
 
   // ---------------------------------------------------------------- finder (keyboard & screen-reader parity for 3D hotspots)
   const norm = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

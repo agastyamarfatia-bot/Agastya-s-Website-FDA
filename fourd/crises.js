@@ -36,8 +36,8 @@ function mkEvent(e) {
   return { ...e, date, end: date + (ACTIVE_DAYS[e.group] || 90) * DAY_MS };
 }
 
-export async function loadCrises(countryMeta, { signal }) {
-  const snap = await (await fetch("data/crises.json", { signal })).json();
+export async function loadCrises(countryMeta, { signal }, cacheBust = false) {
+  const snap = await (await fetch("data/crises.json" + (cacheBust ? "?v=" + Date.now() : ""), { signal })).json();
   const events = snap.items.filter((i) => i.date && GROUPS[i.group]).map(mkEvent);
 
   // recalls & alerts from the national feeds the site already collects (data/feed.js)

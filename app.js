@@ -244,6 +244,14 @@
       opt.textContent = label;
       sel.value = "window"; state.period = "window"; state.win = { start, end }; reset();
     },
+    // Re-render all 2D views after the underlying feed.js has been reloaded.
+    refresh() {
+      renderUpdated();
+      renderStats();
+      renderFeed();
+      renderDirectory();
+      renderStatus();
+    },
   };
 
   renderUpdated();
@@ -253,4 +261,83 @@
   renderStatus();
   showView(location.hash.slice(1) || "feed");
   observe();
+
+  // ---------------- Continuous auto-update (SSE with polling fallback) ----------------
+  // When fetch_feeds.py writes fresh data (via auto_update.py), the server pushes
+  // a data-updated event. We reload feed.js, re-render the 2D views, and tell the
+  // 4D globe (if open) to refresh its crisis data.
+  (function setupAutoUpdate() {
+    let eventSource = null;
+    let pollTimer = null;
+    let lastUpdated = null;
+
+    function schedulePoll() {
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(checkMarker, 60000); // check every minute
+    }
+
+    async function checkMarker() {
+      try {
+        const res = await fetch("data/update-marker.json", { cache: "no-cache" });
+        if (!res.ok) { schedulePoll(); return; }
+        const m = await res.json();
+        const ts = m.updated ? Date.parse(m.updated) : 0;
+        if (ts && ts !== lastUpdated) {
+          lastUpdated = ts;
+          await applyUpdate(m);
+        }
+      } catch { /* ignore transient errors */ }
+      schedulePoll();
+    }
+
+    async function applyUpdate(marker) {
+      // Reload feed.js with a cache-busting query string so the browser fetches fresh data.
+      const ts = Date.now();
+      const old = document.querySelector('script[src*="data/feed.js"]');
+      if (old) old.remove();
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "data/feed.js?v=" + ts;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+      // Re-render 2D feed, stats, directory and status.
+      if (window.FSW && typeof window.FSW.refresh === "function") {
+        window.FSW.refresh();
+      }
+      // Tell the 4D globe (if mounted) to refresh its crises data.
+      if (window.__FSW4D && typeof window.__FSW4D.refresh === "function") {
+        try { window.__FSW4D.refresh(); } catch { /* 4D will refresh on next mount */ }
+      }
+      // Brief on-page notice.
+      const notice = document.createElement("p");
+      notice.className = "auto-update-notice";
+      notice.style.cssText = "font-size:0.85rem;opacity:0.8;text-align:center;padding:4px;";
+      notice.textContent = "Auto-updated: " + new Date(marker.updated).toLocaleTimeString() + " UTC";
+      const target = $("#updated");
+      if (target) target.insertAdjacentElement("afterend", notice);
+      setTimeout(() => notice.remove(), 5000);
+    }
+
+    // Prefer SSE when served by npm run serve; fall back to polling on file:// or SSE failure.
+    if (typeof EventSource !== "undefined" && location.protocol !== "file:") {
+      try {
+        eventSource = new EventSource("/events");
+        eventSource.onmessage = (e) => {
+          try {
+            const m = JSON.parse(e.data);
+            if (m.type === "data-updated") applyUpdate(m);
+          } catch { /* ignore */ }
+        };
+        eventSource.onerror = () => {
+          eventSource.close();
+          eventSource = null;
+          schedulePoll();
+        };
+        return;
+      } catch { /* fall through to polling */ }
+    }
+    schedulePoll();
+  })();
 })();

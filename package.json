@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "serve": "node scripts/serve.mjs",
+    "auto": "python3 auto_update.py",
     "build:world": "node scripts/build-world.mjs",
     "data": "python3 fetch_feeds.py && python3 fetch_crises.py",
     "dist:win": "node scripts/vendor-libs.mjs && electron-builder --win --x64",
