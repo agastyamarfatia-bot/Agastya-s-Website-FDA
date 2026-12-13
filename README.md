@@ -5,6 +5,7 @@ One page that collects food recalls, allergy alerts and consumer-protection news
 
 ## Use it
 
+### In the browser (no installation)
 1. Get the latest data:
    ```
    python3 fetch_feeds.py
@@ -15,7 +16,26 @@ Run step 1 again whenever you want fresh data. Opening `index.html` directly wor
 ```
 python3 -m http.server 8000
 ```
-then visit http://localhost:8000. To refresh every morning at 7am, add this with `crontab -e`:
+then visit http://localhost:8000.
+
+To keep data fresh automatically, run the updater in the background:
+```
+npm run auto        # or: python3 auto_update.py          # every 60 minutes
+python3 auto_update.py --once   # single update cycle
+```
+
+### Desktop app (Windows)
+Download the installer from the **Download app** page or from GitHub Releases:
+https://github.com/agastyamarfatia-bot/Agastya-s-Website-FDA/releases/latest
+
+The desktop app:
+- Runs the full site in a native window (no browser needed)
+- Runs `auto_update.py` in the background (~hourly) so recall/alert data stays fresh
+- Checks GitHub for new app versions and notifies you when an update is ready
+- Includes the 4D globe, webcam hologram, spatial audio, haptics, and motion sensors
+- No sign-up, no tracking, no payments, no transactions
+
+To refresh every morning at 7am (browser usage), add this with `crontab -e`:
 ```
 0 7 * * * cd "/Users/aaravmarfatia/Documents/Agastya's Website FDA" && /opt/homebrew/bin/python3 fetch_feeds.py
 ```

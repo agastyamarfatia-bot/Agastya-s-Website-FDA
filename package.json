@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "food-safety-watch",
   "version": "1.0.0",
   "private": true,
@@ -16,6 +16,7 @@
     "@mediapipe/tasks-vision": "^1.2.3",
     "@types/three": "^0.187.0",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.3.0",
     "gsap": "^3.15.1",
     "i18n-iso-countries": "^7.14.0",
     "three": "^0.187.0",
@@ -27,7 +28,12 @@
   "build": {
     "appId": "org.foodsafetywatch.desktop",
     "productName": "Food Safety Watch",
-    "copyright": "Data © the agencies listed in the app",
+    "copyright": "Data Â© the agencies listed in the app",
+    "publish": {
+      "provider": "github",
+      "repo": "Agastya-s-Website-FDA",
+      "owner": "agastyamarfatia-bot"
+    },
     "electronVersion": "45.4.1",
     "directories": {
       "output": "dist",
@@ -35,6 +41,10 @@
     },
     "files": [
       "desktop/**",
+      "download.html",
+      "manifest.webmanifest",
+      "app-install.js",
+      "sw.js",
       "index.html",
       "styles.css",
       "app.js",
@@ -72,3 +82,5 @@
     }
   }
 }
+
+

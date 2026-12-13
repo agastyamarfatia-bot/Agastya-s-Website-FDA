@@ -1,10 +1,11 @@
 // Food Safety Watch — desktop app (Electron).
 // Serves the website from inside the app on a private 127.0.0.1 port (ES modules, the 4D engine's
 // WebAssembly and data files all need http://), then shows it in a native window.
-const { app, BrowserWindow, Menu, shell, session } = require("electron");
+const { app, BrowserWindow, Menu, shell, session, autoUpdater } = require("electron");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 
 const ROOT = path.join(__dirname, "..");
 const MIME = {
@@ -13,6 +14,45 @@ const MIME = {
   ".png": "image/png", ".ico": "image/x-icon", ".wasm": "application/wasm", ".tflite": "application/octet-stream",
   ".map": "application/json",
 };
+
+let updaterProc = null;
+
+function startDataUpdater() {
+  const py = process.platform === "win32" ? "python" : "python3";
+  updaterProc = spawn(py, [path.join(ROOT, "auto_update.py"), "--once"], {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: false,
+  });
+  updaterProc.stdout.on("data", (d) => console.log("[auto_update]", d.toString().trim()));
+  updaterProc.stderr.on("data", (d) => console.log("[auto_update]", d.toString().trim()));
+  updaterProc.on("close", (code) => {
+    updaterProc = null;
+    console.log(`[auto_update] exited with code ${code}`);
+  });
+}
+
+setInterval(() => {
+  if (!updaterProc) startDataUpdater();
+}, 60 * 60 * 1000).unref();
+
+function setupAppUpdater() {
+  if (process.env.FSW_SMOKE_TEST || process.env.NODE_ENV === "development") return;
+  const repo = process.env.FSW_GITHUB_REPO || "agastyamarfatia-bot/Agastya-s-Website-FDA";
+  const feedURL = `https://raw.githubusercontent.com/${repo}/main/latest.yml`;
+  autoUpdater.setFeedURL({ url: feedURL });
+  autoUpdater.on("checking-for-update", () => console.log("Checking for app update…"));
+  autoUpdater.on("update-available", (info) => console.log("App update available:", info.version));
+  autoUpdater.on("update-not-available", () => console.log("App is up to date"));
+  autoUpdater.on("error", (err) => console.log("App updater error:", err.message));
+  autoUpdater.on("download-progress", (p) => console.log(`Downloading app update: ${(p.percent || 0).toFixed(1)}%`));
+  autoUpdater.on("update-downloaded", (info) => {
+    console.log("App update downloaded:", info.version);
+    if (win) win.webContents.send("app-update-ready", info);
+  });
+  setTimeout(() => autoUpdater.checkForUpdates(), 10000);
+  setInterval(() => autoUpdater.checkForUpdates(), 6 * 60 * 60 * 1000).unref();
+}
 
 function startServer() {
   const server = http.createServer((req, res) => {
@@ -78,6 +118,8 @@ const menu = Menu.buildFromTemplate([
   ] },
   { label: "Help", submenu: [
     { label: "About the data sources", click: () => win && win.webContents.executeJavaScript('location.hash = "about"') },
+    { label: "Check for app update", click: () => autoUpdater.checkForUpdates() },
+    { label: "Download latest", click: () => shell.openExternal("https://github.com/agastyamarfatia-bot/Agastya-s-Website-FDA/releases/latest") },
   ] },
 ]);
 
@@ -85,6 +127,14 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { Menu.setApplicationMenu(menu); createWindow(); });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(menu);
+    startDataUpdater();
+    setupAppUpdater();
+    createWindow();
+  });
   app.on("window-all-closed", () => app.quit());
+  app.on("quit", () => {
+    if (updaterProc) updaterProc.kill();
+  });
 }
